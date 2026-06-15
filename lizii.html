@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js粒子系统 - 喷泉与瀑布</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: black;
+        }
+        /* 控制面板 - 紧凑且支持更多控件 */
+        .controls-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.75);
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+            border-radius: 14px;
+            padding: 14px 18px;
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+            z-index: 100;
+            font-size: 13px;
+            pointer-events: auto;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.4);
+            font-weight: 500;
+            min-width: 220px;
+            max-height: 90vh;
+            overflow-y: auto;
+            scrollbar-width: thin;
+        }
+        .controls-panel::-webkit-scrollbar {
+            width: 4px;
+        }
+        .controls-panel h3 {
+            margin: 0 0 8px 0;
+            font-size: 16px;
+            text-align: center;
+            letter-spacing: 1px;
+            color: #ddd;
+        }
+        .control-group {
+            margin-bottom: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .control-group label {
+            font-size: 12px;
+            opacity: 0.9;
+            display: flex;
+            justify-content: space-between;
+        }
+        input[type="range"] {
+            cursor: pointer;
+            background: #3a6ea5;
+            height: 3px;
+            border-radius: 3px;
+            -webkit-appearance: none;
+        }
+        input[type="range"]:focus {
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+            border: none;
+        }
+        input[type="color"] {
+            width: 100%;
+            height: 28px;
+            border: 1px solid rgba(255,255,255,0.3);
+            background: transparent;
+            cursor: pointer;
+            border-radius: 6px;
+        }
+        .value-display {
+            font-size: 11px;
+            color: #ccc;
+            text-align: right;
+        }
+        hr {
+            margin: 10px 0;
+            border-color: rgba(255,255,255,0.2);
+        }
+        .note {
+            font-size: 10px;
+            text-align: center;
+            margin-top: 8px;
+            color: #aaa;
+        }
+        .badge {
+            font-size: 11px;
+            background: #1e3a5f;
+            border-radius: 20px;
+            padding: 2px 6px;
+            display: inline-block;
+        }
+        @media (max-width: 600px) {
+            .controls-panel { padding: 10px 14px; min-width: 180px; max-height: 80vh; }
+            .control-group { margin-bottom: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="controls-panel">
+        <h3> 粒子系统控制 </h3>
+        <div class="control-group">
+            <label for="fountainColor"> 喷泉颜色 <span id="fountainColorVal">#3a86ff</span></label>
+            <input type="color" id="fountainColor" value="#3a86ff" title="喷泉颜色">
+        </div>
+        <div class="control-group">
+            <label for="waterfallColor"> 瀑布颜色 <span id="waterfallColorVal">#00bbf9</span></label>
+            <input type="color" id="waterfallColor" value="#00bbf9" title="瀑布颜色">
+        </div>
+        <div class="control-group">
+            <label for="fountainSize"> 喷泉粒子大小 <span id="fountainSizeVal">0.22</span></label>
+            <input type="range" id="fountainSize" min="0.08" max="0.48" step="0.01" value="0.22" title="喷泉粒子大小">
+        </div>
+        <div class="control-group">
+            <label for="waterfallSize"> 瀑布粒子大小 <span id="waterfallSizeVal">0.20</span></label>
+            <input type="range" id="waterfallSize" min="0.08" max="0.48" step="0.01" value="0.20" title="瀑布粒子大小">
+        </div>
+        <hr>
+        <div class="control-group">
+            <label for="fountainSpread"> 喷泉范围 (扩散) <span id="fountainSpreadVal">1.2</span></label>
+            <input type="range" id="fountainSpread" min="0.5" max="2.8" step="0.02" value="1.2" title="喷泉范围">
+        </div>
+        <div class="control-group">
+            <label for="waterfallWidth"> 瀑布宽度 (范围) <span id="waterfallWidthVal">2.2</span></label>
+            <input type="range" id="waterfallWidth" min="1.0" max="4.0" step="0.05" value="2.2" title="瀑布宽度">
+        </div>
+        <hr>
+        <div class="control-group">
+            <label for="fountainCount"> 喷泉粒子数量 <span id="fountainCountVal">2200</span></label>
+            <input type="range" id="fountainCount" min="500" max="4500" step="100" value="2200" title="喷泉粒子数量">
+        </div>
+        <div class="control-group">
+            <label for="waterfallCount"> 瀑布粒子数量 <span id="waterfallCountVal">3200</span></label>
+            <input type="range" id="waterfallCount" min="800" max="5500" step="100" value="3200" title="瀑布粒子数量">
+        </div>
+        <div class="note"> 实时调整颜色/大小/范围 | 粒子数量松开滑块后再生效</div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- 初始化场景、相机、渲染器 (纯黑背景) ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x000000);
+        scene.fog = null;
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 3.8, 12);
+        camera.lookAt(0, 2.2, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // 创建圆形粒子纹理
+        function createParticleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            ctx.beginPath();
+            ctx.arc(16, 16, 14, 0, 2 * Math.PI);
+            ctx.fillStyle = 'white';
+            ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.beginPath();
+            ctx.arc(16, 16, 8, 0, 2 * Math.PI);
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.fill();
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+        const particleMap = createParticleTexture();
+
+        // ================= 全局参数 =================
+        // 喷泉参数
+        let fountainCurrentCount = 2200;
+        let fountainSpread = 1.2;
+        const GRAVITY_FOUNTAIN = -12.0;
+        
+        // 瀑布参数
+        let waterfallCurrentCount = 3200;
+        let waterfallWidth = 2.2;
+        const GRAVITY_WATERFALL = -9.8;
+        const WATERFALL_TOP_Y = 5.2;
+        const WATERFALL_BOTTOM_Y = -0.5;
+        
+        // 材质 (颜色和大小动态更新)
+        const fountainMaterial = new THREE.PointsMaterial({
+            color: 0x3a86ff,
+            size: 0.22,
+            map: particleMap,
+            transparent: true,
+            opacity: 0.95,
+            blending: THREE.AdditiveBlending
+        });
+        const waterfallMaterial = new THREE.PointsMaterial({
+            color: 0x00bbf9,
+            size: 0.20,
+            map: particleMap,
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending
+        });
+        
+        // 动态粒子系统的容器对象 (便于替换)
+        let fountainPoints = null;
+        let waterfallPoints = null;
+        
+        // 存储速度数组的全局变量 (重新生成时重新创建)
+        let fountainVelocities = [];
+        let waterfallVelocities = [];
+        
+        // 当前几何体引用 (用于更新位置属性)
+        let fountainGeometry = null;
+        let waterfallGeometry = null;
+        
+        // 布局偏移: 喷泉在左，瀑布在右
+        const FOUNTAIN_OFFSET = new THREE.Vector3(-2.8, 0, -0.6);
+        const WATERFALL_OFFSET = new THREE.Vector3(3.0, 0, -0.3);
+        
+        // ================= 喷泉粒子系统重建 =================
+        function rebuildFountainSystem(newCount) {
+            if (newCount === fountainCurrentCount && fountainPoints !== null) return;
+            fountainCurrentCount = newCount;
+            
+            // 移除旧对象
+            if (fountainPoints) scene.remove(fountainPoints);
+            
+            // 创建新几何体
+            fountainGeometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(fountainCurrentCount * 3);
+            fountainGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            // 重置速度数组
+            fountainVelocities = [];
+            
+            // 初始化粒子的位置和速度 (根据当前扩散范围)
+            for (let i = 0; i < fountainCurrentCount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const rad = Math.random() * fountainSpread;
+                const px = Math.cos(angle) * rad;
+                const pz = Math.sin(angle) * rad;
+                const py = Math.random() * 0.5;
+                positions[i*3] = px;
+                positions[i*3+1] = py;
+                positions[i*3+2] = pz;
+                
+                const vx = (Math.random() - 0.5) * fountainSpread * 1.2;
+                const vz = (Math.random() - 0.5) * fountainSpread * 1.2;
+                const vy = 4.5 + Math.random() * 4.5;
+                fountainVelocities.push(new THREE.Vector3(vx, vy, vz));
+            }
+            fountainGeometry.attributes.position.needsUpdate = true;
+            
+            // 创建Points对象并添加到场景
+            fountainPoints = new THREE.Points(fountainGeometry, fountainMaterial);
+            fountainPoints.position.copy(FOUNTAIN_OFFSET);
+            scene.add(fountainPoints);
+        }
+        
+        // 更新喷泉粒子 (每帧逻辑)
+        function updateFountain(deltaTime) {
+            if (!fountainGeometry) return;
+            const dt = Math.min(deltaTime, 0.033);
+            const positions = fountainGeometry.attributes.position.array;
+            for (let i = 0; i < fountainCurrentCount; i++) {
+                fountainVelocities[i].y += GRAVITY_FOUNTAIN * dt;
+                let px = positions[i*3] + fountainVelocities[i].x * dt;
+                let py = positions[i*3+1] + fountainVelocities[i].y * dt;
+                let pz = positions[i*3+2] + fountainVelocities[i].z * dt;
+                
+                if (py < 0 || py > 9.5) {
+                    // 重置粒子 (利用当前扩散范围)
+                    const angle = Math.random() * Math.PI * 2;
+                    const rad = Math.random() * fountainSpread;
+                    px = Math.cos(angle) * rad;
+                    pz = Math.sin(angle) * rad;
+                    py = 0;
+                    positions[i*3] = px;
+                    positions[i*3+1] = py;
+                    positions[i*3+2] = pz;
+                    
+                    const vx = (Math.random() - 0.5) * fountainSpread * 1.3;
+                    const vz = (Math.random() - 0.5) * fountainSpread * 1.3;
+                    const vy = 4.2 + Math.random() * 5.0;
+                    fountainVelocities[i].set(vx, vy, vz);
+                } else {
+                    positions[i*3] = px;
+                    positions[i*3+1] = py;
+                    positions[i*3+2] = pz;
+                }
+            }
+            fountainGeometry.attributes.position.needsUpdate = true;
+        }
+        
+        // ================= 瀑布粒子系统重建 =================
+        function rebuildWaterfallSystem(newCount) {
+            if (newCount === waterfallCurrentCount && waterfallPoints !== null) return;
+            waterfallCurrentCount = newCount;
+            
+            if (waterfallPoints) scene.remove(waterfallPoints);
+            
+            waterfallGeometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(waterfallCurrentCount * 3);
+            waterfallGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            waterfallVelocities = [];
+            
+            const halfW = waterfallWidth * 0.5;
+            for (let i = 0; i < waterfallCurrentCount; i++) {
+                const px = (Math.random() - 0.5) * waterfallWidth;
+                const pz = (Math.random() - 0.5) * 1.6;
+                const py = WATERFALL_TOP_Y - Math.random() * 1.2;
+                positions[i*3] = px;
+                positions[i*3+1] = py;
+                positions[i*3+2] = pz;
+                
+                const vx = (Math.random() - 0.5) * 1.2;
+                const vz = (Math.random() - 0.5) * 0.8;
+                const vy = -2.0 - Math.random() * 2.5;
+                waterfallVelocities.push(new THREE.Vector3(vx, vy, vz));
+            }
+            waterfallGeometry.attributes.position.needsUpdate = true;
+            
+            waterfallPoints = new THREE.Points(waterfallGeometry, waterfallMaterial);
+            waterfallPoints.position.copy(WATERFALL_OFFSET);
+            scene.add(waterfallPoints);
+        }
+        
+        // 更新瀑布粒子
+        function updateWaterfall(deltaTime) {
+            if (!waterfallGeometry) return;
+            const dt = Math.min(deltaTime, 0.033);
+            const positions = waterfallGeometry.attributes.position.array;
+            for (let i = 0; i < waterfallCurrentCount; i++) {
+                waterfallVelocities[i].y += GRAVITY_WATERFALL * dt;
+                let px = positions[i*3] + waterfallVelocities[i].x * dt;
+                let py = positions[i*3+1] + waterfallVelocities[i].y * dt;
+                let pz = positions[i*3+2] + waterfallVelocities[i].z * dt;
+                
+                if (py < WATERFALL_BOTTOM_Y || py > WATERFALL_TOP_Y + 1.5) {
+                    const halfW = waterfallWidth * 0.5;
+                    px = (Math.random() - 0.5) * waterfallWidth;
+                    pz = (Math.random() - 0.5) * 1.5;
+                    py = WATERFALL_TOP_Y + Math.random() * 0.6;
+                    positions[i*3] = px;
+                    positions[i*3+1] = py;
+                    positions[i*3+2] = pz;
+                    
+                    const vx = (Math.random() - 0.5) * (0.8 + waterfallWidth * 0.2);
+                    const vz = (Math.random() - 0.5) * 0.7;
+                    const vy = -1.8 - Math.random() * 3.0;
+                    waterfallVelocities[i].set(vx, vy, vz);
+                } else {
+                    positions[i*3] = px;
+                    positions[i*3+1] = py;
+                    positions[i*3+2] = pz;
+                }
+            }
+            waterfallGeometry.attributes.position.needsUpdate = true;
+        }
+        
+        // 初始化系统 (默认数量)
+        function initSystems() {
+            rebuildFountainSystem(fountainCurrentCount);
+            rebuildWaterfallSystem(waterfallCurrentCount);
+        }
+        
+        // ================= UI 绑定与事件 =================
+        // 颜色
+        const fountainColorPicker = document.getElementById('fountainColor');
+        const waterfallColorPicker = document.getElementById('waterfallColor');
+        const fountainColorVal = document.getElementById('fountainColorVal');
+        const waterfallColorVal = document.getElementById('waterfallColorVal');
+        // 大小
+        const fountainSizeSlider = document.getElementById('fountainSize');
+        const waterfallSizeSlider = document.getElementById('waterfallSize');
+        const fountainSizeVal = document.getElementById('fountainSizeVal');
+        const waterfallSizeVal = document.getElementById('waterfallSizeVal');
+        // 范围
+        const fountainSpreadSlider = document.getElementById('fountainSpread');
+        const waterfallWidthSlider = document.getElementById('waterfallWidth');
+        const fountainSpreadVal = document.getElementById('fountainSpreadVal');
+        const waterfallWidthVal = document.getElementById('waterfallWidthVal');
+        // 数量
+        const fountainCountSlider = document.getElementById('fountainCount');
+        const waterfallCountSlider = document.getElementById('waterfallCount');
+        const fountainCountVal = document.getElementById('fountainCountVal');
+        const waterfallCountVal = document.getElementById('waterfallCountVal');
+        
+        // 实时颜色/大小 (立即生效)
+        fountainColorPicker.addEventListener('input', (e) => {
+            const col = e.target.value;
+            fountainMaterial.color.set(col);
+            fountainColorVal.innerText = col;
+        });
+        waterfallColorPicker.addEventListener('input', (e) => {
+            const col = e.target.value;
+            waterfallMaterial.color.set(col);
+            waterfallColorVal.innerText = col;
+        });
+        
+        fountainSizeSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            fountainMaterial.size = val;
+            fountainSizeVal.innerText = val.toFixed(2);
+        });
+        waterfallSizeSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            waterfallMaterial.size = val;
+            waterfallSizeVal.innerText = val.toFixed(2);
+        });
+        
+        // 范围实时更新全局变量 (新生成的粒子会使用新范围，且重置时生效)
+        fountainSpreadSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            fountainSpread = val;
+            fountainSpreadVal.innerText = val.toFixed(2);
+        });
+        waterfallWidthSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            waterfallWidth = val;
+            waterfallWidthVal.innerText = val.toFixed(2);
+        });
+        
+        // 粒子数量控制: 使用 'change' 事件 (松开滑块后重建系统，避免频繁重建开销)
+        fountainCountSlider.addEventListener('change', (e) => {
+            let newVal = parseInt(e.target.value, 10);
+            if (isNaN(newVal)) newVal = 2200;
+            fountainCountVal.innerText = newVal;
+            rebuildFountainSystem(newVal);
+        });
+        // 实时显示数值
+        fountainCountSlider.addEventListener('input', (e) => {
+            fountainCountVal.innerText = e.target.value;
+        });
+        
+        waterfallCountSlider.addEventListener('change', (e) => {
+            let newVal = parseInt(e.target.value, 10);
+            if (isNaN(newVal)) newVal = 3200;
+            waterfallCountVal.innerText = newVal;
+            rebuildWaterfallSystem(newVal);
+        });
+        waterfallCountSlider.addEventListener('input', (e) => {
+            waterfallCountVal.innerText = e.target.value;
+        });
+        
+        // 初始显示数值同步
+        fountainSpreadVal.innerText = fountainSpread.toFixed(2);
+        waterfallWidthVal.innerText = waterfallWidth.toFixed(2);
+        fountainSizeVal.innerText = fountainMaterial.size.toFixed(2);
+        waterfallSizeVal.innerText = waterfallMaterial.size.toFixed(2);
+        fountainCountVal.innerText = fountainCurrentCount;
+        waterfallCountVal.innerText = waterfallCurrentCount;
+        
+        // 启动系统
+        initSystems();
+        
+        // ================= 动画循环 =================
+        let lastTime = performance.now();
+        
+        function animate() {
+            const now = performance.now();
+            let dt = Math.min(0.033, (now - lastTime) / 1000);
+            if (dt <= 0) dt = 0.016;
+            lastTime = now;
+            
+            updateFountain(dt);
+            updateWaterfall(dt);
+            
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+        
+        animate();
+        
+        // 窗口适配
+        window.addEventListener('resize', onWindowResize);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // 控制台提示
+        console.log('粒子系统已启动,支持动态调整喷泉/瀑布粒子数量 ');
+    </script>
+</body>
+</html>
